@@ -1,4 +1,4 @@
-const V='volley-2',F=['./','manifest.webmanifest','icon-180.png'];
+const V='volley-3',F=['./','manifest.webmanifest','icon-180.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('volley-')&&n!==V).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 /* réseau d'abord pour avoir la dernière version, copie du téléphone si pas de réseau */

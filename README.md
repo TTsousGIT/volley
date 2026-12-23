@@ -4,7 +4,7 @@ Carnet de tournois de volley pour téléphone : 4×4 mixte, 4×4 non mixte, 3×3
 
 Ouvrir : https://ttsousgit.github.io/volley/
 
-Les tournois sont enregistrés sur le téléphone. Le bouton « Sauvegarder » crée un fichier de sauvegarde, « Restaurer » le recharge.
+Les tournois sont enregistrés sur le téléphone et sauvegardés automatiquement dans le dépôt privé `volley-sauvegardes` (fichier `tournois.json`), une fois l'appli reliée avec un jeton GitHub (section « Sauvegarde sur GitHub » en bas de la page). Sur un autre appareil, relier l'appli avec un jeton suffit à tout récupérer.
 
 ## Stats Volley
 

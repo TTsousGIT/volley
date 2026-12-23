@@ -121,14 +121,37 @@ h2{font-size:28px;margin:34px 0 10px}
 .mate{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:15px}
 .mate .num{font-size:22px;text-align:right}
 .mate small{color:var(--mute);white-space:nowrap}
+#backup label{display:grid;gap:4px;font-weight:600;font-size:15px;margin-top:10px}
+#backup input:not([type=file]){min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:16px;width:100%}
+.save{background:var(--blue);border-color:var(--blue);color:#fff}
+.steps{margin:8px 0 0;padding-left:1.3em;color:var(--mute);font-size:15px;display:grid;gap:4px}
+.steps a{color:var(--blue)}
+.gh-state{font-style:normal!important;font-weight:600;color:var(--ink)!important}
+details.file{margin-top:18px}details.file summary{cursor:pointer;color:var(--mute);min-height:44px;display:flex;align-items:center}
 </style>
 <main class="wrap">
   <div class="list" id="list"></div>
   <section id="mates-sec" hidden><h2>Mes coéquipiers</h2><div class="mates" id="mates"></div></section>
-  <section id="backup" hidden><h2>Sauvegarde</h2>
-    <p class="com" style="font-style:normal">Tes tournois sont gardés sur ce téléphone. Fais une sauvegarde de temps en temps pour ne rien perdre, ou pour les passer sur un autre appareil.</p>
-    <div class="acts" style="justify-content:flex-start"><button type="button" id="bk-save">Sauvegarder</button><button type="button" id="bk-load">Restaurer</button><input type="file" id="bk-file" accept=".json,application/json" hidden></div>
+  <section id="backup" hidden><h2>Sauvegarde sur GitHub</h2>
+    <p class="com gh-state" id="gh-state"></p>
+    <div id="gh-setup" class="ghbox">
+      <p class="com" style="font-style:normal">Relie l'appli à ton dépôt privé <b>volley-sauvegardes</b> : chaque tournoi ajouté, modifié ou supprimé y est sauvegardé tout seul, et tu le récupères sur n'importe quel appareil.</p>
+      <ol class="steps">
+        <li>Ouvre <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">la page de création de jeton GitHub</a>.</li>
+        <li>Nom : <b>Volley</b>. Expiration : la plus longue proposée.</li>
+        <li>Repository access : <b>Only select repositories</b>, puis choisis <b>volley-sauvegardes</b>.</li>
+        <li>Permissions, Repository permissions, <b>Contents</b> : <b>Read and write</b>.</li>
+        <li>Clique sur Generate token, copie le jeton et colle-le ci-dessous.</li>
+      </ol>
+      <label>Dépôt<input id="gh-repo" value="TTsousGIT/volley-sauvegardes" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Jeton<input id="gh-token" type="password" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <div class="acts" style="justify-content:flex-start"><button type="button" class="save" id="gh-connect">Connecter</button></div>
+    </div>
+    <div id="gh-on" class="acts" style="justify-content:flex-start" hidden><button type="button" id="gh-push">Sauvegarder maintenant</button><button type="button" id="gh-pull">Récupérer depuis GitHub</button><button type="button" class="danger" id="gh-off">Déconnecter</button></div>
     <p class="com" id="bk-msg" style="font-style:normal" hidden></p>
+    <details class="file"><summary>Sauvegarde dans un fichier</summary>
+      <div class="acts" style="justify-content:flex-start"><button type="button" id="bk-save">Enregistrer un fichier</button><button type="button" id="bk-load">Charger un fichier</button><input type="file" id="bk-file" accept=".json,application/json" hidden></div>
+    </details>
   </section>
 </main>
 
@@ -209,7 +232,8 @@ const uid=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 /* ---------- stockage : base privée Claude si disponible, sinon cet appareil ---------- */
 function loadLocal(){try{T=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){T=[]}}
-function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(T))}catch(e){}}
+let afterSave=null, afterLoad=null;
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(T))}catch(e){}if(afterSave)afterSave()}
 function setStatus(m){$('#status').textContent=m}
 async function init(){
   const timer=setTimeout(()=>{if(!loaded)setStatus('Connexion lente… vos tournois arrivent.')},10000);
@@ -228,7 +252,7 @@ async function init(){
     }
   }catch(e){}
   clearTimeout(timer);mode='local';loadLocal();loaded=true;
-  setStatus('Enregistré sur cet appareil uniquement.');render();
+  setStatus('Enregistré sur cet appareil uniquement.');render();if(afterLoad)afterLoad();
 }
 async function put(t){
   if(mode==='db'){await db.doc(col+'/'+t.id).set(t)}
@@ -368,12 +392,76 @@ const SITE=!(window.claude&&window.claude.use)&&/^https?:$/.test(location.protoc
 if(SITE){
   $('#backup').hidden=false;
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-  const msg=m=>{$('#bk-msg').textContent=m;$('#bk-msg').hidden=false};
+  const msg=m=>{$('#bk-msg').textContent=m;$('#bk-msg').hidden=!m};
+  const rd=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+  const wr=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+  const GH='volley-gh', SY='volley-sync', FILE='/contents/tournois.json';
+  let gh=rd(GH), sync=rd(SY)||{sha:null,dirty:false,at:0}, busy=null, timer=0;
+  const enc=s=>{let r='';new TextEncoder().encode(s).forEach(x=>r+=String.fromCharCode(x));return btoa(r)};
+  const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+  const api=(repo,path,opt={})=>fetch('https://api.github.com/repos/'+repo+path,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+gh.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(opt.body?{'Content-Type':'application/json'}:{})}});
+  const hhmm=t=>new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const setSync=p=>{sync={...sync,...p};wr(SY,sync);showGh()};
+  function showGh(err){
+    $('#gh-setup').hidden=!!gh;$('#gh-on').hidden=!gh;
+    $('#gh-state').textContent=!gh?'Pas encore relié à GitHub.':err?err:busy?'Sauvegarde en cours…':sync.dirty?'Modifications en attente d\'envoi sur GitHub.':sync.at?'Sauvegardé sur GitHub le '+hhmm(sync.at)+'.':'Relié à GitHub.';
+    setStatus(gh?'Enregistré sur ce téléphone et sauvegardé sur GitHub.':'Enregistré sur cet appareil uniquement.');
+  }
+  const why=r=>r.status===401?'GitHub refuse le jeton : il a peut-être expiré. Déconnecte puis colle un nouveau jeton.':r.status===403||r.status===404?'Le jeton n\'a pas accès au dépôt '+gh.repo+'.':'GitHub ne répond pas ('+r.status+'). Nouvel essai plus tard.';
+  async function remote(){
+    const r=await api(gh.repo,FILE);
+    if(r.status===404)return null;
+    if(!r.ok)throw r;
+    const j=await r.json();return {sha:j.sha,list:(JSON.parse(dec(j.content)).tournois)||[]};
+  }
+  async function push(retry){
+    if(!gh)return;if(busy){timer=setTimeout(push,1500);return}
+    busy=1;showGh();
+    try{
+      const body={message:'Sauvegarde du '+hhmm(Date.now()),content:enc(JSON.stringify({app:'volley-tournois',v:1,saved:new Date().toISOString(),tournois:T},null,1))};
+      if(sync.sha)body.sha=sync.sha;
+      const r=await api(gh.repo,FILE,{method:'PUT',body:JSON.stringify(body)});
+      if((r.status===409||r.status===422)&&!retry){const rem=await remote();busy=null;sync.sha=rem?rem.sha:null;return push(true)}
+      if(!r.ok)throw r;
+      const j=await r.json();busy=null;setSync({sha:j.content.sha,dirty:false,at:Date.now()});
+    }catch(r){busy=null;showGh(r instanceof Response?why(r):'Pas de réseau : la sauvegarde partira dès que possible.')}
+  }
+  /* au démarrage : GitHub fait foi, sauf si ce téléphone a des changements pas encore envoyés */
+  async function pull(force,merge){
+    if(!gh)return;busy=1;showGh();
+    try{
+      const rem=await remote();busy=null;
+      if(!rem){if(T.length)return push();setSync({sha:null});return}
+      sync.sha=rem.sha;
+      if(merge){const ids=new Set(rem.list.map(t=>t.id));T=rem.list.concat(T.filter(t=>!ids.has(t.id)));try{localStorage.setItem(LS,JSON.stringify(T))}catch(e){}render();return push()}
+      if(sync.dirty&&!force)return push();
+      T=rem.list;try{localStorage.setItem(LS,JSON.stringify(T))}catch(e){}
+      render();setSync({dirty:false,at:sync.at||Date.now()});if(force)msg(T.length+' tournoi'+(T.length>1?'s':'')+' récupéré'+(T.length>1?'s':'')+' depuis GitHub.');
+    }catch(r){busy=null;showGh(r instanceof Response?why(r):'Pas de réseau : impossible de lire GitHub pour le moment.')}
+  }
+  afterSave=()=>{if(!gh)return;setSync({dirty:true});clearTimeout(timer);timer=setTimeout(push,1200)};
+  afterLoad=()=>{showGh();if(gh)pull(false)};
+  addEventListener('online',()=>{if(gh&&sync.dirty)push()});
+  $('#gh-connect').onclick=async()=>{
+    const repo=$('#gh-repo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''), token=$('#gh-token').value.trim();
+    if(!/^[\w.-]+\/[\w.-]+$/.test(repo))return msg('Écris le dépôt sous la forme compte/nom.');
+    if(!token)return msg('Colle ton jeton GitHub.');
+    msg('Vérification…');
+    try{
+      const old=gh;gh={repo,token};const r=await api(repo,'');
+      if(!r.ok){const m=why(r);gh=old;return msg(m)}
+      if(!(await r.json()).permissions?.push){gh=old;return msg('Le jeton peut lire le dépôt mais pas y écrire : mets Contents sur Read and write.')}
+      wr(GH,gh);$('#gh-token').value='';msg('Relié à GitHub.');setSync({sha:null,dirty:false,at:0});pull(false,true);
+    }catch(x){gh=null;msg('Pas de réseau : réessaie quand tu es connecté.')}
+  };
+  $('#gh-push').onclick=()=>{msg('');push()};
+  $('#gh-pull').onclick=()=>{msg('');pull(true)};
+  $('#gh-off').onclick=()=>{gh=null;wr(GH,null);wr(SY,null);sync={sha:null,dirty:false,at:0};msg('Déconnecté : tes tournois restent sur ce téléphone et sur GitHub.');showGh()};
   $('#bk-save').onclick=()=>{
     const blob=new Blob([JSON.stringify({app:'volley-tournois',v:1,saved:today(),tournois:T},null,1)],{type:'application/json'});
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tournois-volley-'+today()+'.json';
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-    msg('Sauvegarde créée ('+T.length+' tournoi'+(T.length>1?'s':'')+').');
+    msg('Fichier créé ('+T.length+' tournoi'+(T.length>1?'s':'')+').');
   };
   $('#bk-load').onclick=()=>$('#bk-file').click();
   $('#bk-file').onchange=async e=>{
@@ -383,7 +471,7 @@ if(SITE){
       if(!Array.isArray(list))throw 0;
       const ok=list.filter(t=>t&&typeof t==='object'&&typeof t.id==='string');
       ok.forEach(t=>{const i=T.findIndex(x=>x.id===t.id);if(i<0)T.push(t);else T[i]=t});
-      saveLocal();render();msg(ok.length+' tournoi'+(ok.length>1?'s':'')+' restauré'+(ok.length>1?'s':'')+'.');
+      saveLocal();render();msg(ok.length+' tournoi'+(ok.length>1?'s':'')+' chargé'+(ok.length>1?'s':'')+'.');
     }catch(x){msg('Ce fichier n\'est pas une sauvegarde de tournois.')}
   };
 }
