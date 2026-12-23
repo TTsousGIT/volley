@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mes tournois de volley</title>
+<meta name="claude:search" content="Carnet personnel de tournois de volley : on note chaque tournoi joué en 4x4 mixte, 4x4 non mixte ou 3x3, avec l'équipe, les joueurs, le lieu, la date, le prix d'inscription, la place obtenue, le lot gagné et une note d'ambiance. Tableau d'affichage des podiums, filtres par format et liste des coéquipiers. Journal, palmarès, historique de tournois.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<meta name="theme-color" content="#0f2f63">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Volley">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+/* VOICE: carnet de joueur, chaleureux et sportif, lisible au bord du terrain.
+   IDEA: le tableau d'affichage de la salle + les feuilles de tournoi épinglées.
+   PICTURE: tableau des scores bleu nuit en haut (podiums, victoires, par format), puis les fiches.
+   COLOUR and TYPE: sol bleu #1d5bb5, terrain orange #f28c28, ballon jaune #ffd23f ; Barlow Condensed pour les chiffres, Barlow pour le texte.
+   LAYOUT: une colonne de 760px max, barre de filtres collante, formulaire en panneau plein écran. */
+:root{color-scheme:light dark;--bg:light-dark(#eef2f8,#0b1422);--card:light-dark(#fff,#13203a);--ink:light-dark(#10213d,#e8eef8);--mute:light-dark(#566683,#9fb0cc);--line:light-dark(#d6deea,#25365a);--blue:#1d5bb5;--deep:light-dark(#0f2f63,#0a1f45);--or:#f28c28;--yel:#ffd23f;--red:light-dark(#c2311f,#ff7a66)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--deep);color:#fff;padding:18px 0 22px;background-image:linear-gradient(180deg,transparent 70%,rgba(0,0,0,.18)),repeating-linear-gradient(90deg,transparent 0 58px,rgba(255,255,255,.04) 58px 60px)}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bar h1{font-size:clamp(30px,7vw,44px);flex:1;text-wrap:balance}
+.bar h1 span{color:var(--yel)}
+.add{background:var(--or);border-color:var(--or);color:#1a0d00;font-size:17px}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:18px}
+.cell{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px 10px 8px;text-align:center}
+.cell .num{font-size:clamp(30px,8vw,46px);color:var(--yel);font-variant-numeric:tabular-nums}
+.cell small{display:block;font-size:13px;color:#c9d6ee}
+.formats{display:grid;gap:6px;margin-top:14px}
+.fmt{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;color:#dbe5f6}
+.track{height:12px;background:rgba(255,255,255,.1);border-radius:6px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--or);border-radius:6px;transition:width .5s}
+.fmt b{font-weight:600;white-space:nowrap;color:#fff}
+.note{font-size:13px;color:#c9d6ee;margin:12px 0 0}
+@media(max-width:480px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="bar"><h1>Mes tournois <span>de volley</span></h1><claude-share></claude-share><button class="add" type="button" id="btn-add">+ Ajouter</button></div>
+    <div class="board" id="board">
+      <div class="cell"><div class="num" id="s-n">0</div><small id="s-n-l">tournois faits</small></div>
+      <div class="cell"><div class="num" id="s-win">0</div><small>victoires</small></div>
+      <div class="cell"><div class="num" id="s-pod">0</div><small>podiums</small></div>
+      <div class="cell"><div class="num" id="s-fun">–</div><small>ambiance moy.</small></div>
+    </div>
+    <div class="formats" id="formats"></div>
+    <p class="note" id="status">Chargement de vos tournois…</p>
+  </div>
+</header>
+
+<style>
+.filters{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 0}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.chips button{flex:none;min-height:38px;padding:0 14px;border-radius:20px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.search{width:100%;margin-top:8px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;font-size:16px}
+</style>
+<div class="filters"><div class="wrap">
+  <div class="chips" id="stchips"></div>
+  <div class="chips" id="chips" style="margin-top:6px"></div>
+  <input class="search" id="q" type="search" placeholder="Chercher un lieu, un tournoi, un joueur…" aria-label="Recherche">
+</div></div>
+
+<style>
+main{padding:16px 0 60px}
+.list{display:grid;gap:12px}
+.t{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px}
+.t h3{font-size:24px}
+.meta{color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:20px;background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}
+:root[data-theme=dark] .pill{color:#8fb6ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pill{color:#8fb6ff}}
+.place{grid-row:1/3;grid-column:2;text-align:center;align-self:start;min-width:72px}
+.place .num{font-size:40px;display:flex;align-items:center;justify-content:center;width:72px;height:72px;border-radius:50%;border:3px solid var(--line);font-variant-numeric:tabular-nums}
+.place .num sup{font-size:.45em;margin-left:1px}
+.place small{display:block;font-size:13px;color:var(--mute);white-space:nowrap}
+.p1 .num{background:var(--yel);border-color:#e0b000;color:#3a2a00}
+.p2 .num{background:#dfe5ee;border-color:#aab6c8;color:#23324d}
+.p3 .num{background:#f0b27a;border-color:#c97b3a;color:#3d1e05}
+.body{grid-column:1/-1;display:grid;gap:6px;margin-top:6px;font-size:15px}
+.team{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.team b{margin-right:4px}
+.pl{background:color-mix(in srgb,var(--or) 16%,transparent);border-radius:20px;padding:2px 10px;font-size:14px}
+.kv{display:flex;flex-wrap:wrap;gap:4px 18px}
+.kv span{white-space:nowrap}.kv em{font-style:normal;color:var(--mute)}
+.stars{color:var(--or);letter-spacing:2px;white-space:nowrap}
+.again{font-size:13px;font-weight:600;color:var(--blue)}
+.stb{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:20px;margin-left:6px;background:color-mix(in srgb,#2e9a5a 16%,transparent);color:light-dark(#1f7a44,#6fd69a)}
+.stb.up{background:color-mix(in srgb,var(--or) 20%,transparent);color:light-dark(#9a4f00,#ffb36b)}
+.soon .num{font-size:22px;line-height:1;flex-direction:column;border-style:dashed;border-color:var(--or);color:var(--or)}
+.soon .num small{color:var(--or);font-size:12px;font-family:Barlow,sans-serif;font-weight:600}
+.t.up{border-color:color-mix(in srgb,var(--or) 45%,var(--line))}
+.sect{font-size:24px;margin:18px 0 0}.sect:first-child{margin-top:0}
+.com{color:var(--mute);font-style:italic;margin:0}
+.acts{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
+.acts button{min-height:40px;font-size:15px}
+.danger{color:var(--red)}
+.ask{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;background:color-mix(in srgb,var(--red) 10%,transparent);border-radius:10px;padding:8px}
+.ask .danger{background:var(--red);border-color:var(--red);color:#fff}
+.empty{text-align:center;padding:40px 16px;color:var(--mute)}
+.empty .ball{font-size:0;width:84px;height:84px;margin:0 auto 14px}
+h2{font-size:28px;margin:34px 0 10px}
+.mates{display:grid;gap:6px}
+.mate{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:15px}
+.mate .num{font-size:22px;text-align:right}
+.mate small{color:var(--mute);white-space:nowrap}
+</style>
+<main class="wrap">
+  <div class="list" id="list"></div>
+  <section id="mates-sec" hidden><h2>Mes coéquipiers</h2><div class="mates" id="mates"></div></section>
+  <section id="backup" hidden><h2>Sauvegarde</h2>
+    <p class="com" style="font-style:normal">Tes tournois sont gardés sur ce téléphone. Fais une sauvegarde de temps en temps pour ne rien perdre, ou pour les passer sur un autre appareil.</p>
+    <div class="acts" style="justify-content:flex-start"><button type="button" id="bk-save">Sauvegarder</button><button type="button" id="bk-load">Restaurer</button><input type="file" id="bk-file" accept=".json,application/json" hidden></div>
+    <p class="com" id="bk-msg" style="font-style:normal" hidden></p>
+  </section>
+</main>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(5,12,25,.55);display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:max(12px,env(safe-area-inset-top)) 10px 40px}
+.form{background:var(--card);border-radius:16px;width:100%;max-width:620px;padding:18px 18px 22px;display:grid;gap:14px;margin-top:10px}
+.form h2{margin:0;font-size:30px}
+label{display:grid;gap:4px;font-weight:600;font-size:15px}
+label .h{font-weight:400;color:var(--mute);font-size:13px}
+.form input,.form select,.form textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;font-size:16px;font-weight:400;width:100%}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:6px}
+legend{font-weight:600;font-size:15px;padding:0;margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.sugg{display:flex;flex-wrap:wrap;gap:6px}
+.sugg button{min-height:34px;padding:0 10px;font-size:14px;border-radius:20px;font-weight:500}
+.starin{display:flex;gap:4px}
+.starin button{font-size:28px;min-width:48px;padding:0;border:0;background:none;color:var(--line);line-height:1}
+.starin button.on{color:var(--or)}
+.chk{display:flex;align-items:center;gap:10px;font-weight:500}
+.chk input{width:22px;height:22px;min-height:0}
+.foot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.save{background:var(--blue);border-color:var(--blue);color:#fff}
+.err{color:var(--red);font-size:14px;margin:0}
+@media(max-width:480px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="sheet" id="sheet" hidden>
+  <form class="form" id="form" novalidate>
+    <h2 id="f-title">Nouveau tournoi</h2>
+    <label>Nom du tournoi<input id="f-name" placeholder="Tournoi de printemps" autocomplete="off"></label>
+    <fieldset><legend>Statut</legend><div class="seg" id="f-st"></div></fieldset>
+    <fieldset><legend>Format</legend><div class="seg" id="f-fmt"></div></fieldset>
+    <div class="two">
+      <label>Date<input id="f-date" type="date"></label>
+      <label>Lieu<input id="f-place" list="dl-places" placeholder="Ville, gymnase, plage…" autocomplete="off"></label>
+    </div>
+    <label>Nom de l'équipe<input id="f-team" placeholder="Les Smasheurs" autocomplete="off"></label>
+    <label>Joueurs <span class="h">Séparés par des virgules. Touchez un nom déjà connu pour l'ajouter.</span><input id="f-players" placeholder="Léa, Marc, Julie, Tom" autocomplete="off"></label>
+    <div class="sugg" id="f-sugg"></div>
+    <div class="two">
+      <label>Prix d'inscription (€)<input id="f-price" type="number" inputmode="decimal" min="0" step="0.5" placeholder="20"></label>
+      <label>Lot gagné<input id="f-lot" placeholder="Ballon, bons d'achat…" autocomplete="off"></label>
+    </div>
+    <div class="two">
+      <label>Place<input id="f-rank" type="number" inputmode="numeric" min="1" placeholder="3"></label>
+      <label>Nombre d'équipes<input id="f-teams" type="number" inputmode="numeric" min="1" placeholder="16"></label>
+    </div>
+    <fieldset><legend>Le tournoi était sympa ?</legend><div class="starin" id="f-stars"></div>
+      <label class="chk"><input type="checkbox" id="f-again"> J'y retournerais</label></fieldset>
+    <label>Commentaire<textarea id="f-com" rows="3" placeholder="Bonne ambiance, buvette au top, terrains un peu mous…"></textarea></label>
+    <p class="err" id="f-err" hidden></p>
+    <p class="h" style="margin:0;color:var(--mute);font-size:13px">Tous les champs sont facultatifs.</p>
+    <div class="foot"><button type="button" class="danger" id="f-del" style="margin-right:auto" hidden>Supprimer</button><button type="button" id="f-cancel">Annuler</button><button type="submit" class="save">Enregistrer</button></div>
+  </form>
+</div>
+<datalist id="dl-places"></datalist>
+
+<script>
+{
+const FORMATS=['4×4 mixte','4×4 non mixte','3×3 M','Autre'];
+const LS='volley-tournois-v1';
+const STATUS=[['avenir','À venir'],['fait','Fait']];
+let T=[], mode='wait', db=null, col='', filt='Tous', fst='Tous', q='', editId=null, askDel=null, stars=0, fmt=FORMATS[0], st='fait', loaded=false;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const players=t=>(t.players||[]).filter(Boolean);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fdate=s=>{if(!s)return 'Date ?';const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})};
+const ord=n=>n==1?'er':'e';
+const euro=v=>(v===''||v==null)?'':Number(v).toLocaleString('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:2});
+const starTxt=n=>'★'.repeat(n)+'☆'.repeat(5-n);
+/* statut choisi, sinon déduit de la date (anciens tournois) */
+const stat=t=>t.status||(t.date&&t.date>today()?'avenir':'fait');
+const daysTo=s=>{if(!s)return null;const [y,m,d]=s.split('-').map(Number),n=new Date();return Math.round((new Date(y,m-1,d)-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5)};
+const uid=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+/* ---------- stockage : base privée Claude si disponible, sinon cet appareil ---------- */
+function loadLocal(){try{T=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){T=[]}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(T))}catch(e){}}
+function setStatus(m){$('#status').textContent=m}
+async function init(){
+  const timer=setTimeout(()=>{if(!loaded)setStatus('Connexion lente… vos tournois arrivent.')},10000);
+  try{
+    const use=window.claude&&window.claude.use;
+    db=use?await window.claude.use('db'):null;
+    const user=use?await window.claude.use('user'):null;
+    if(db&&user){
+      const id=await user.id();
+      col='data/users/'+id;mode='db';
+      db.collection(col).onSnapshot(snap=>{
+        T=snap.docs.map(d=>{const v=d.data();return {...v,id:v.id||d.id}});
+        loaded=true;clearTimeout(timer);setStatus('Enregistré dans votre compte Claude, visible sur tous vos appareils.');render();
+      },err=>{clearTimeout(timer);setStatus('Impossible de lire vos tournois pour le moment. Réessayez plus tard.')});
+      return;
+    }
+  }catch(e){}
+  clearTimeout(timer);mode='local';loadLocal();loaded=true;
+  setStatus('Enregistré sur cet appareil uniquement.');render();
+}
+async function put(t){
+  if(mode==='db'){await db.doc(col+'/'+t.id).set(t)}
+  else{const i=T.findIndex(x=>x.id===t.id);if(i<0)T.push(t);else T[i]=t;saveLocal();render()}
+}
+async function del(id){
+  if(mode==='db'){await db.doc(col+'/'+id).delete()}
+  else{T=T.filter(x=>x.id!==id);saveLocal();render()}
+}
+
+/* ---------- affichage ---------- */
+function shown(){
+  const k=q.trim().toLowerCase();
+  return T.filter(t=>filt==='Tous'||t.format===filt)
+    .filter(t=>fst==='Tous'||stat(t)===fst)
+    .filter(t=>!k||[t.name,t.place,t.team,t.lot,t.comment,...players(t)].join(' ').toLowerCase().includes(k));
+}
+function renderBoard(){
+  const done=T.filter(t=>stat(t)==='fait'), ranked=done.filter(t=>t.rank);
+  $('#s-n').textContent=done.length;$('#s-n-l').textContent=done.length>1?'tournois faits':'tournoi fait';
+  const w=ranked.filter(t=>t.rank==1).length,pd=ranked.filter(t=>t.rank<=3).length;
+  $('#s-win').textContent=w;$('#s-win').nextElementSibling.textContent=w>1?'victoires':'victoire';
+  $('#s-pod').textContent=pd;$('#s-pod').nextElementSibling.textContent=pd>1?'podiums':'podium';
+  const f=done.filter(t=>t.fun);$('#s-fun').textContent=f.length?(f.reduce((s,t)=>s+t.fun,0)/f.length).toLocaleString('fr-FR',{maximumFractionDigits:1})+'/5':'–';
+  const max=Math.max(1,...FORMATS.map(x=>T.filter(t=>t.format===x).length));
+  $('#formats').innerHTML=FORMATS.map(x=>{
+    const l=T.filter(t=>t.format===x);if(x==='Autre'&&!l.length)return '';
+    const best=Math.min(...l.filter(t=>t.rank).map(t=>t.rank));
+    return '<div class="fmt"><span>'+esc(x)+'</span><span class="track"><i style="width:'+(l.length/max*100)+'%"></i></span><b>'+l.length+(isFinite(best)?' · meilleure place '+best+ord(best):'')+'</b></div>';
+  }).join('');
+}
+function card(t){
+  const p=players(t), r=Number(t.rank)||0, up=stat(t)==='avenir', dd=daysTo(t.date);
+  const place=up?'<div class="place soon"><div class="num">'+(dd!=null&&dd>=0?(dd===0?'Auj.':'J-'+dd):'À venir')+'</div><small>'+(dd!=null&&dd<0?'date passée':'à venir')+'</small></div>'
+    :r?'<div class="place p'+(r<=3?r:0)+'"><div class="num">'+r+'<sup>'+ord(r)+'</sup></div>'+(t.teams?'<small>sur '+esc(t.teams)+' équipes</small>':'')+'</div>':'<div class="place"><div class="num">–</div><small>place ?</small></div>';
+  const kv=[t.price!==''&&t.price!=null?'<span><em>Prix</em> '+esc(euro(t.price))+'</span>':'',t.lot?'<span><em>Lot</em> '+esc(t.lot)+'</span>':'',t.fun?'<span class="stars" aria-label="'+t.fun+' sur 5">'+starTxt(t.fun)+'</span>':'',t.again?'<span class="again">J\'y retournerais</span>':''].filter(Boolean).join('');
+  return '<article class="t'+(up?' up':'')+'" data-id="'+esc(t.id)+'">'+
+    '<div>'+(t.format?'<span class="pill">'+esc(t.format)+'</span>':'')+'<span class="stb'+(up?' up':'')+'">'+(up?'À venir':'Fait')+'</span></div>'+place+
+    '<div><h3>'+esc(t.name||t.place||'Tournoi')+'</h3><div class="meta"><span>'+esc(fdate(t.date))+'</span>'+(t.place&&t.name?'<span>'+esc(t.place)+'</span>':'')+'</div></div>'+
+    '<div class="body">'+
+      ((t.team||p.length)?'<div class="team">'+(t.team?'<b>'+esc(t.team)+'</b>':'')+p.map(x=>'<span class="pl">'+esc(x)+'</span>').join('')+'</div>':'')+
+      (kv?'<div class="kv">'+kv+'</div>':'')+
+      (t.comment?'<p class="com">'+esc(t.comment)+'</p>':'')+
+    '</div>'+
+    (askDel===t.id?'<div class="ask"><span>Supprimer ma participation à ce tournoi ?</span><button type="button" data-do="no">Garder</button><button type="button" class="danger" data-do="yes">Supprimer</button></div>'
+      :'<div class="acts">'+(up?'<button type="button" data-do="done">Marquer comme fait</button>':'')+'<button type="button" data-do="edit">Modifier</button><button type="button" class="danger" data-do="del">Supprimer</button></div>')+
+  '</article>';
+}
+const BALL='<svg class="ball" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="38" fill="#ffd23f" stroke="#1d5bb5" stroke-width="4"/><path d="M42 4c-8 14-8 30 0 38s30 10 38 0M42 42c-10 8-26 10-36 4M42 42c4 14 0 28-8 36" fill="none" stroke="#1d5bb5" stroke-width="4"/></svg>';
+function renderList(){
+  const l=shown();
+  if(!loaded){$('#list').innerHTML='<div class="empty">Chargement…</div>';return}
+  const up=l.filter(t=>stat(t)==='avenir').sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
+  const done=l.filter(t=>stat(t)==='fait').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const both=up.length&&done.length;
+  $('#list').innerHTML=l.length?(both?'<h2 class="sect">À venir</h2>':'')+up.map(card).join('')+(both?'<h2 class="sect">Faits</h2>':'')+done.map(card).join(''):(T.length?'<div class="empty">Aucun tournoi ne correspond.</div>'
+    :'<div class="empty">'+BALL+'<p>Aucun tournoi pour l\'instant.</p><button class="add" type="button" data-do="first">Ajouter mon premier tournoi</button></div>');
+}
+function renderMates(){
+  const m={};
+  T.forEach(t=>players(t).forEach(n=>{const k=n.toLowerCase();m[k]=m[k]||{n,c:0,best:99,pod:0};m[k].c++;if(t.rank){m[k].best=Math.min(m[k].best,t.rank);if(t.rank<=3)m[k].pod++}}));
+  const l=Object.values(m).sort((a,b)=>b.c-a.c||a.best-b.best).slice(0,30);
+  $('#mates-sec').hidden=!l.length;
+  $('#mates').innerHTML=l.map(x=>'<div class="mate"><span>'+esc(x.n)+'</span><small>'+(x.pod?x.pod+' podium'+(x.pod>1?'s':''):'')+(x.best<99?' · best '+x.best+ord(x.best):'')+'</small><span class="num">'+x.c+'</span></div>').join('');
+  $('#dl-places').innerHTML=[...new Set(T.map(t=>t.place).filter(Boolean))].map(p=>'<option value="'+esc(p)+'">').join('');
+}
+function renderChips(){
+  const n=s=>T.filter(t=>stat(t)===s).length;
+  $('#stchips').innerHTML=[['Tous','Tous les statuts'],['avenir','À venir ('+n('avenir')+')'],['fait','Faits ('+n('fait')+')']].map(([v,l])=>'<button type="button" aria-pressed="'+(fst===v)+'" data-st="'+v+'">'+esc(l)+'</button>').join('');
+  $('#chips').innerHTML=['Tous',...FORMATS].filter(x=>x!=='Autre'||T.some(t=>t.format==='Autre')).map(x=>'<button type="button" aria-pressed="'+(filt===x)+'" data-f="'+esc(x)+'">'+esc(x==='Tous'?'Tous les formats':x)+'</button>').join('');
+}
+function render(){renderBoard();renderChips();renderList();renderMates()}
+
+/* ---------- formulaire ---------- */
+function knownPlayers(){const s=new Map();T.forEach(t=>players(t).forEach(p=>s.set(p.toLowerCase(),p)));return [...s.values()].sort((a,b)=>a.localeCompare(b,'fr'))}
+function typed(){return $('#f-players').value.split(',').map(s=>s.trim()).filter(Boolean)}
+function renderSugg(){const cur=typed().map(x=>x.toLowerCase());$('#f-sugg').innerHTML=knownPlayers().filter(p=>!cur.includes(p.toLowerCase())).slice(0,24).map(p=>'<button type="button" data-p="'+esc(p)+'">+ '+esc(p)+'</button>').join('')}
+function renderFmt(){$('#f-fmt').innerHTML=FORMATS.map(x=>'<button type="button" aria-pressed="'+(fmt===x)+'" data-fmt="'+esc(x)+'">'+esc(x)+'</button>').join('')}
+function renderSt(){$('#f-st').innerHTML=STATUS.map(([v,l])=>'<button type="button" aria-pressed="'+(st===v)+'" data-v="'+v+'">'+l+'</button>').join('')}
+function renderStars(){$('#f-stars').innerHTML=[1,2,3,4,5].map(n=>'<button type="button" class="'+(n<=stars?'on':'')+'" data-s="'+n+'" aria-label="'+n+' sur 5">★</button>').join('')}
+function openForm(t){
+  editId=t?t.id:null;
+  $('#f-title').textContent=t?'Modifier le tournoi':'Nouveau tournoi';
+  $('#f-name').value=t?.name||'';$('#f-date').value=t?.date||today();$('#f-place').value=t?.place||'';
+  $('#f-team').value=t?.team||'';$('#f-players').value=t?players(t).join(', '):'';
+  $('#f-price').value=t?.price??'';$('#f-lot').value=t?.lot||'';$('#f-rank').value=t?.rank||'';$('#f-teams').value=t?.teams||'';
+  $('#f-com').value=t?.comment||'';$('#f-again').checked=!!t?.again;
+  fmt=t?(t.format||''):(filt!=='Tous'?filt:FORMATS[0]);stars=t?.fun||0;$('#f-err').hidden=true;
+  st=t?stat(t):(fst!=='Tous'?fst:'fait');$('#f-del').hidden=!t;$('#f-del').textContent='Supprimer';delAsk=false;
+  renderSt();renderFmt();renderStars();renderSugg();
+  $('#sheet').hidden=false;document.body.style.overflow='hidden';$('#f-name').focus();
+}
+function closeForm(){$('#sheet').hidden=true;document.body.style.overflow='';editId=null}
+async function submit(e){
+  e.preventDefault();
+  const num=id=>{const v=$(id).value.trim();return v===''?'':Number(v)};
+  const t={id:editId||uid(),status:st,name:$('#f-name').value.trim(),format:fmt,date:$('#f-date').value,place:$('#f-place').value.trim(),
+    team:$('#f-team').value.trim(),players:typed(),price:num('#f-price'),lot:$('#f-lot').value.trim(),
+    rank:num('#f-rank'),teams:num('#f-teams'),fun:stars,again:$('#f-again').checked,comment:$('#f-com').value.trim()};
+  const err=m=>{$('#f-err').textContent=m;$('#f-err').hidden=false};
+  if(t.rank&&t.teams&&t.rank>t.teams)return err('La place ne peut pas dépasser le nombre d\'équipes.');
+  const old=editId&&T.find(x=>x.id===editId);if(old&&old.created)t.created=old.created;else t.created=Date.now();
+  try{await put(t);closeForm()}catch(x){err('Enregistrement impossible pour le moment. Réessayez.')}
+}
+
+/* ---------- événements ---------- */
+$('#btn-add').onclick=()=>openForm(null);
+$('#f-cancel').onclick=closeForm;
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')closeForm()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeForm()});
+$('#form').onsubmit=submit;
+$('#f-fmt').onclick=e=>{const b=e.target.closest('[data-fmt]');if(b){fmt=fmt===b.dataset.fmt?'':b.dataset.fmt;renderFmt()}};
+$('#f-st').onclick=e=>{const b=e.target.closest('[data-v]');if(b){st=b.dataset.v;renderSt()}};
+let delAsk=false;
+$('#f-del').onclick=async()=>{
+  if(!delAsk){delAsk=true;$('#f-del').textContent='Confirmer la suppression';return}
+  const id=editId;try{await del(id);closeForm()}catch(x){$('#f-err').textContent='Suppression impossible pour le moment.';$('#f-err').hidden=false}
+};
+$('#stchips').onclick=e=>{const b=e.target.closest('[data-st]');if(b){fst=b.dataset.st;renderChips();renderList()}};
+$('#f-stars').onclick=e=>{const b=e.target.closest('[data-s]');if(b){const n=+b.dataset.s;stars=stars===n?0:n;renderStars()}};
+$('#f-sugg').onclick=e=>{const b=e.target.closest('[data-p]');if(b){$('#f-players').value=[...typed(),b.dataset.p].join(', ');renderSugg()}};
+$('#f-players').oninput=renderSugg;
+$('#chips').onclick=e=>{const b=e.target.closest('[data-f]');if(b){filt=b.dataset.f;renderChips();renderList()}};
+$('#q').oninput=e=>{q=e.target.value;renderList()};
+$('#list').onclick=async e=>{
+  const b=e.target.closest('[data-do]');if(!b)return;
+  if(b.dataset.do==='first')return openForm(null);
+  const id=b.closest('[data-id]').dataset.id, t=T.find(x=>x.id===id);
+  if(b.dataset.do==='edit')openForm(t);
+  else if(b.dataset.do==='done'){try{await put({...t,status:'fait'})}catch(x){setStatus('Modification impossible pour le moment.')}}
+  else if(b.dataset.do==='del'){askDel=id;renderList()}
+  else if(b.dataset.do==='no'){askDel=null;renderList()}
+  else if(b.dataset.do==='yes'){askDel=null;try{await del(id)}catch(x){setStatus('Suppression impossible pour le moment.')}renderList()}
+};
+/* ---------- version téléphone (GitHub Pages) : installation et sauvegarde ---------- */
+const SITE=!(window.claude&&window.claude.use)&&/^https?:$/.test(location.protocol);
+if(SITE){
+  $('#backup').hidden=false;
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  const msg=m=>{$('#bk-msg').textContent=m;$('#bk-msg').hidden=false};
+  $('#bk-save').onclick=()=>{
+    const blob=new Blob([JSON.stringify({app:'volley-tournois',v:1,saved:today(),tournois:T},null,1)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tournois-volley-'+today()+'.json';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    msg('Sauvegarde créée ('+T.length+' tournoi'+(T.length>1?'s':'')+').');
+  };
+  $('#bk-load').onclick=()=>$('#bk-file').click();
+  $('#bk-file').onchange=async e=>{
+    const f=e.target.files[0];e.target.value='';if(!f)return;
+    try{
+      const d=JSON.parse(await f.text()), list=Array.isArray(d)?d:d.tournois;
+      if(!Array.isArray(list))throw 0;
+      const ok=list.filter(t=>t&&typeof t==='object'&&typeof t.id==='string');
+      ok.forEach(t=>{const i=T.findIndex(x=>x.id===t.id);if(i<0)T.push(t);else T[i]=t});
+      saveLocal();render();msg(ok.length+' tournoi'+(ok.length>1?'s':'')+' restauré'+(ok.length>1?'s':'')+'.');
+    }catch(x){msg('Ce fichier n\'est pas une sauvegarde de tournois.')}
+  };
+}
+render();init();
+}
+</script>
+</body>
+</html>
