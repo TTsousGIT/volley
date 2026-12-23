@@ -1,0 +1,1 @@
+{ printf '<!doctype html>\n<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>\n'; cat app.html; printf '</body></html>\n'; } > StatsVolley.html
