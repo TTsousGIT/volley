@@ -1433,7 +1433,7 @@ let link={stamp:'',json:''}, syncRef=null, ready=false, conflict=null, pushing=f
 const sent=new Set();
 try{const v=JSON.parse(localStorage.getItem(LINK_KEY));if(v&&v.stamp)link=v}catch(e){}
 const saveLink=()=>{try{localStorage.setItem(LINK_KEY,JSON.stringify(link))}catch(e){}};
-const status=text=>{$('#sync').textContent=text};
+let status=text=>{$('#sync').textContent=text};
 const SYNCED='✓ Synchronisé avec vos autres appareils et comptes';
 /* ce qui est partagé : tout sauf l'onglet ouvert et l'affichage du terrain */
 function shared(){

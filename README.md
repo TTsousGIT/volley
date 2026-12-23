@@ -12,4 +12,8 @@ Statistiques de match de volley en direct (saisie rapide, rotations, championnat
 
 Ouvrir : https://ttsousgit.github.io/volley/stats-volley/
 
-Les données sont enregistrées sur le téléphone. Le code source est dans `stats-volley/source/`.
+Les données sont enregistrées sur le téléphone et, une fois GitHub connecté (panneau en bas de page), dans le dépôt de données choisi : `etat.json` pour l'état courant, `matchs/` pour un fichier par match. Utilisez de préférence un dépôt privé.
+
+Pour connecter : créez un dépôt de données, puis une clé « Fine-grained token » limitée à ce dépôt avec le droit « Contents : Read and write ».
+
+Le code source est dans `stats-volley/source/` (`python3 build.py` reconstruit la page).
